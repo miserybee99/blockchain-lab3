@@ -1,0 +1,25 @@
+
+
+Pool 10 ETH / 400 BAL, victim swaps 1 ETH → BAL.
+Fair output (no attack): 36.2644 BAL. Attacker profit excludes gas.
+
+A) Part 1 DEX (v1) — no slippage protection
+| front-run ETH |           block order | victim BAL | victim loss | attacker profit ETH |
+|---------------|-----------------------|------------|-------------|---------------------|
+|             0 |                victim |    36.2644 |       0.00% |             0.00000 |
+|             1 | front → victim → back |    30.2279 |      16.65% |             0.17368 |
+|             2 | front → victim → back |    25.5828 |      29.45% |             0.30322 |
+|             3 | front → victim → back |    21.9320 |      39.52% |             0.40255 |
+|             5 | front → victim → back |    16.6364 |      54.12% |             0.54275 |
+|             8 | front → victim → back |    11.6782 |      67.80% |             0.66972 |
+
+B) DEXv2 — victim sets minTokensOut = fair quote × (1 − tolerance)
+| tolerance | victim (3 ETH front) | attacker profit | max front ETH | victim (max front) | attacker profit |
+|-----------|----------------------|-----------------|---------------|--------------------|-----------------|
+|      0.5% |               REVERT |        -0.01384 |         0.026 |            36.0832 |         0.00531 |
+|      1.0% |               REVERT |        -0.01384 |         0.053 |            35.9019 |         0.01060 |
+|      3.0% |               REVERT |        -0.01384 |         0.161 |            35.1767 |         0.03175 |
+|      5.0% |               REVERT |        -0.01384 |         0.272 |            34.4518 |         0.05280 |
+|     10.0% |               REVERT |        -0.01384 |         0.568 |            32.6380 |         0.10507 |
+
+A reverted swap costs the victim only gas; the attacker still pays 2 × 0.3% fee on the round trip.

@@ -1,0 +1,11 @@
+
+
+v1 pool 20 ETH / 800 BAL, attacker contract owns 50% of LP shares, other LP owns 50%.
+
+| swap ETH | BAL (honest) | BAL (re-enter) | extra BAL | ≈ ETH @40 | other LP loss | pool after, honest | pool after, re-enter |
+|----------|--------------|----------------|-----------|-----------|---------------|--------------------|----------------------|
+|        1 |       437.26 |         473.53 |    +36.26 |     0.907 |          4.5% |         11 / 363.7 |           11 / 327.5 |
+|        2 |       467.50 |         534.00 |    +66.50 |     1.662 |          8.3% |         12 / 333.5 |           12 / 267.0 |
+|        5 |       534.07 |         667.13 |   +133.07 |     3.327 |         16.6% |         15 / 266.9 |           15 / 133.9 |
+
+DEXv2 is immune: reserves are updated before any transfer, and nonReentrant blocks the nested call.

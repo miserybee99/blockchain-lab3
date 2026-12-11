@@ -1,0 +1,566 @@
+\documentclass[12pt,a4paper]{article}
+
+% ---------- Gói và định dạng (theo mẫu báo cáo Lab 02) ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2cm,top=2.1cm,bottom=2.1cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{microtype}
+\usepackage{booktabs,array,tabularx,longtable,multirow}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{xspace}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+
+\setlist{nosep,leftmargin=1.3em}
+\captionsetup{font=small,labelfont=bf,skip=3pt}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\headheight}{14.5pt}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.3pt}
+\lhead{\small Lab 03 --- Part 2: Tìm hiểu chuyên sâu Challenge 4 (DEX)}
+\rhead{\small 23127354 · 23127358 · 23127388}
+\cfoot{\small \thepage}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\addr}[1]{\texttt{\scriptsize #1}}
+
+\definecolor{codebg}{gray}{0.965}
+\lstdefinelanguage{Solidity}{
+  keywords={pragma,contract,function,modifier,event,error,revert,returns,return,if,else,for,while,
+    public,private,internal,external,view,pure,payable,memory,storage,calldata,immutable,constant,
+    uint256,address,bool,bytes,mapping,emit,require,is,using,import,constructor,try,catch},
+  sensitive=true, comment=[l]{//}, morecomment=[s]{/*}{*/}, morestring=[b]"}
+\lstset{language=Solidity,basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{codebg},
+  keywordstyle=\color{blue!60!black}\bfseries,commentstyle=\color{green!40!black}\itshape,
+  stringstyle=\color{red!60!black},frame=single,rulecolor=\color{gray!40},framesep=3pt,
+  xleftmargin=4pt,xrightmargin=4pt,aboveskip=4pt,belowskip=4pt,columns=fullflexible,
+  keepspaces=true,showstringspaces=false,breaklines=true}
+
+\begin{document}
+
+% ---------- Tiêu đề ----------
+\begin{center}
+{\small Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM}\\[8pt]
+{\LARGE\bfseries Lab 03 --- Part 2: Sàn giao dịch phi tập trung (DEX)}\\[3pt]
+{\large Báo cáo nhóm --- tìm hiểu chuyên sâu Challenge 4 của SpeedRunEthereum và demo mở rộng DEX v2}\\[6pt]
+\begin{tabular}{rl}
+\textbf{Giảng viên:} & Nguyễn Đình Thúc, Ngô Đình Hy\\
+\textbf{Sinh viên:} & 23127354 --- Vũ Tiến Dũng\\
+ & 23127358 --- Trần Bình Duy\\
+ & 23127388 --- Nguyễn Văn Khánh\\
+\end{tabular}
+\end{center}
+\vspace{-2pt}\hrule\vspace{4pt}
+
+% =====================================================================
+\section{Thông tin chung}
+
+\subsection{Thành viên và phân công}
+% TODO (nhóm): đối chiếu bảng này với phân công thực tế của nhóm rồi sửa trước khi nộp.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l l Y@{}}
+\toprule
+\textbf{MSSV} & \textbf{Họ tên} & \textbf{Phần đảm nhiệm}\\
+\midrule
+23127354 & Vũ Tiến Dũng & Tổng quan DEX và AMM, cơ sở toán học (mục 2--3), so sánh các biến thể AMM (mục 4).\\
+23127358 & Trần Bình Duy & Phân tích rủi ro và tấn công (mục 6): slippage/sandwich, thao túng oracle, reentrancy; demo sandwich và TWAP.\\
+23127388 & Nguyễn Văn Khánh & Cài đặt Challenge 4 (mục 5), thiết kế và cài đặt DEX v2, TWAP oracle, bộ test (mục 7), demo IL/gas/reentrancy, tổng hợp báo cáo.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Mục tiêu và phạm vi}
+Đề Lab 03 yêu cầu nhóm chọn một trong các challenge 4, 6, 7, 8 để \emph{viết báo cáo tìm hiểu và demo mở rộng}. Nhóm chọn \textbf{Challenge 4 --- DEX}~\cite{sre}: mọi thành viên đã tự cài đặt challenge này ở Part 1, nên nhóm có thể đi từ code đã chạy tới các vấn đề sâu hơn mà challenge chưa đề cập. Báo cáo trả lời ba câu hỏi:
+\begin{enumerate}
+\item AMM tích không đổi $x\cdot y=k$ hoạt động thế nào, vì sao nó định giá được mà không cần sổ lệnh, và nhà cung cấp thanh khoản (LP) thực sự lời hay lỗ ra sao?
+\item DEX tối giản của challenge (gọi là \textbf{DEX v1}) hở những rủi ro nào khi đưa lên mạng thật? Nhóm đo từng rủi ro bằng số liệu thật chứ không chỉ mô tả.
+\item Cần sửa gì để khắc phục, và chi phí của việc sửa là bao nhiêu? Câu trả lời là \textbf{DEX v2}, phần demo mở rộng của nhóm.
+\end{enumerate}
+
+\subsection{Mã nguồn và cách chạy lại}
+Mã nguồn nằm trong repo \url{https://github.com/miserybee99/blockchain-lab3}: thư mục \code{challenge-dex/} là bài Part 1 (đã ACCEPTED), thư mục \code{part2-dex/} là phần mở rộng. Project dùng Scaffold-ETH 2 (Hardhat 3, Solidity 0.8.20, OpenZeppelin v5). Tất cả demo chạy trên mạng Hardhat in-process nên ai cũng chạy lại được và cho cùng kết quả:
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l Y@{}}
+\toprule
+\textbf{Lệnh} (trong \code{part2-dex/}) & \textbf{Kết quả}\\
+\midrule
+\code{yarn install \&\& yarn test} & 33 test: 12 test chấm điểm gốc của challenge và 21 test mới cho DEX v2.\\
+\code{yarn workspace @se-2/hardhat demo:<tên>} & \code{price-impact}, \code{sandwich}, \code{il}, \code{twap}, \code{reentrancy}, \code{gas}; output lưu tại \code{packages/hardhat/demo-output/}.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{Tổng quan: từ sổ lệnh đến AMM}
+
+\subsection{Sàn tập trung và sàn phi tập trung}
+Sàn tập trung (CEX) như Binance giữ tiền của người dùng và khớp lệnh mua/bán trong một \emph{sổ lệnh} (order book) chạy trên máy chủ của sàn. Cách này nhanh và rẻ, nhưng người dùng phải tin sàn: sàn có thể đóng băng tài khoản, bị hack, hoặc mất khả năng thanh toán như FTX năm 2022. Sàn phi tập trung (DEX) chạy bằng smart contract: người dùng tự giữ tài sản cho tới lúc giao dịch, mọi quy tắc nằm công khai trong code, và giao dịch \emph{nguyên tử} (atomic) --- hoặc trao đổi xong cả hai chiều, hoặc không có gì xảy ra.
+
+Đưa nguyên sổ lệnh lên chuỗi gặp ba trở ngại. Mỗi lần đặt hoặc hủy lệnh tốn gas. Một khối mất khoảng 12 giây trên Ethereum, quá chậm cho việc tạo lập thị trường. Thứ tự lệnh lại do người xây khối quyết định. Vì vậy các DEX phổ biến nhất trên Ethereum không dùng sổ lệnh mà dùng \textbf{AMM} (Automated Market Maker): một hàm toán học thay cho bên tạo lập thị trường.
+
+\subsection{AMM và hồ thanh khoản}
+Một AMM giữ một \emph{hồ} (pool) chứa hai tài sản, ở đây là ETH và token Balloons (BAL). Người giao dịch không khớp lệnh với người khác mà đổi trực tiếp với hồ, theo giá do hàm bất biến tính ra. Tiền trong hồ do các nhà cung cấp thanh khoản (LP) góp vào. Đổi lại, họ nhận \emph{cổ phần LP} và hưởng phí của mọi giao dịch. Ý tưởng được Vitalik Buterin mô tả trên ethresear.ch năm 2016--2018~\cite{vitalik} và được Uniswap v1 (2018), v2 (2020)~\cite{univ2} đưa vào sử dụng rộng rãi. Challenge 4 cài đặt đúng mô hình này, ở mức tương đương Uniswap v1.
+
+% =====================================================================
+\section{Cơ sở toán học của AMM tích không đổi}
+Gọi $x$ là dự trữ ETH và $y$ là dự trữ BAL của hồ. Phí là $1-\gamma$ với $\gamma = 0{,}997$, tức 0,3\%.
+
+\subsection{Công thức hoán đổi}
+Người dùng nộp $\Delta x$ ETH. Chỉ phần $\gamma\Delta x$ được tính vào bất biến, phần phí ở lại trong hồ. Hồ trả ra $\Delta y$ sao cho
+\begin{equation}
+(x + \gamma\Delta x)(y - \Delta y) = xy
+\quad\Longrightarrow\quad
+\Delta y = \frac{\gamma\,\Delta x\, y}{x + \gamma\,\Delta x}
+         = \frac{997\,\Delta x\, y}{1000\,x + 997\,\Delta x}.
+\label{eq:swap}
+\end{equation}
+Đây chính là hàm \code{price(xInput, xReserves, yReserves)} trong challenge. Hàm nhân trước rồi mới chia để không mất độ chính xác khi tính bằng số nguyên. Chiều ngược lại (BAL $\to$ ETH) dùng cùng công thức với vai trò $x$, $y$ đổi chỗ.
+
+\textbf{Phí làm $k$ tăng.} Sau giao dịch, hồ có $x+\Delta x$ ETH và $y-\Delta y = xy/(x+\gamma\Delta x)$ BAL, nên
+\[
+k' = (x+\Delta x)\cdot\frac{xy}{x+\gamma\Delta x} = k\cdot\frac{x+\Delta x}{x+\gamma\Delta x} > k \quad(\gamma<1).
+\]
+Vậy mỗi giao dịch làm $k$ tăng một chút, và vì cổ phần LP là một tỷ lệ của toàn hồ, phần tăng này chính là thu nhập phí của LP. Test \emph{``k never decreases''} kiểm tra tính chất này qua nhiều giao dịch liên tiếp.
+
+\subsection{Giá giao ngay, giá thực hiện và trượt giá}
+\emph{Giá giao ngay} (spot) là giá biên khi $\Delta x \to 0$: $P = y/x$ BAL cho mỗi ETH. \emph{Giá thực hiện trung bình} của một lệnh là $\Delta y/\Delta x = \gamma y/(x+\gamma\Delta x)$, luôn tệ hơn giá giao ngay. Độ chênh tương đối giữa hai giá là \textbf{price impact}:
+\begin{equation}
+\text{impact} = 1 - \frac{\Delta y/\Delta x}{y/x} = 1 - \frac{\gamma x}{x+\gamma\Delta x}\;\approx\; (1-\gamma) + \frac{\Delta x}{x}\quad(\Delta x \ll x).
+\end{equation}
+Nói gọn: lệnh càng lớn so với hồ thì giá càng tệ. Một lệnh bằng 1\% hồ chịu khoảng 1\% trượt giá cộng 0,3\% phí. Bảng~\ref{tab:impact} là kết quả demo \code{demo:price-impact} trên hồ 10 ETH / 400 BAL (giá giao ngay 40 BAL/ETH). Cột ``không phí'' cho thấy phí chỉ chiếm phần nhỏ; phần lớn thiệt hại đến từ độ cong của đường $xy=k$.
+
+\begin{table}[h]
+\centering\small
+\caption{Price impact trên hồ 10 ETH / 400 BAL (đo trên chuỗi bằng \code{DEXv2.price}).}\label{tab:impact}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+ETH vào & \% của hồ & BAL nhận & BAL nhận (không phí) & Giá TB (BAL/ETH) & Price impact\\
+\midrule
+0,01 & 0,1\% & 0,3984 & 0,3996 & 39,84 & 0,40\%\\
+0,1 & 1\% & 3,9486 & 3,9604 & 39,49 & 1,28\%\\
+1 & 10\% & 36,2644 & 36,3636 & 36,26 & 9,34\%\\
+5 & 50\% & 133,0664 & 133,3333 & 26,61 & 33,47\%\\
+20 & 200\% & 266,3995 & 266,6667 & 13,32 & 66,70\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Hình~\ref{fig:curve} minh họa: một giao dịch là một bước dịch chuyển dọc đường hyperbol $xy=k$. Độ dốc của tiếp tuyến tại điểm hiện tại chính là giá giao ngay, nên càng đi xa (lệnh càng lớn) thì giá càng xấu. Hồ không bao giờ cạn: muốn lấy hết $y$ phải nộp $x\to\infty$.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=10.5cm,height=5.6cm,xmin=0,xmax=32,ymin=0,ymax=1000,
+  xlabel={Dự trữ ETH $x$},ylabel={Dự trữ BAL $y$},axis lines=left,
+  tick label style={font=\scriptsize},label style={font=\small},
+  legend style={font=\scriptsize,draw=none,at={(0.98,0.97)},anchor=north east}]
+\addplot[domain=4.2:32,samples=120,thick,blue!60!black]{4000/x};
+\addlegendentry{$x\cdot y = 4000$}
+\addplot[only marks,mark=*,mark size=2pt,black,forget plot] coordinates {(10,400)};
+\addplot[only marks,mark=*,mark size=2pt,red!70!black,forget plot] coordinates {(15,266.67)};
+\addplot[domain=5:17,dashed,gray]{400-40*(x-10)};
+\addlegendentry{tiếp tuyến: giá spot 40}
+\node[font=\scriptsize,anchor=south west] at (axis cs:10.3,405) {trước: 10 ETH / 400 BAL};
+\node[font=\scriptsize,anchor=west,red!70!black,align=left] at (axis cs:4.5,105) {sau khi nộp 5 ETH:\\nhận 133 BAL};
+\draw[-{Stealth},red!70!black,thick] (axis cs:10,400) -- (axis cs:15,266.67);
+\end{axis}
+\end{tikzpicture}
+\caption{Đường cong tích không đổi và một giao dịch ETH $\to$ BAL (bỏ qua phí).}\label{fig:curve}
+\end{figure}
+
+\subsection{Cổ phần thanh khoản}
+LP góp tài sản \emph{theo đúng tỷ lệ hiện tại} của hồ để không làm đổi giá. Trong DEX v1, khi hồ đang có dự trữ ETH là $e$ và tổng cổ phần $S$, người góp $\Delta e$ ETH phải góp kèm $\Delta e\cdot y/e$ BAL và nhận $s = \Delta e \cdot S/e$ cổ phần. Khi rút $s$ cổ phần, LP nhận về $s/S$ phần của \emph{cả hai} dự trữ. Giá trị đó đã gồm phí tích lũy và đã thay đổi theo giá, nên nó không bằng đúng số tiền đã góp.
+
+Challenge đặt cổ phần ban đầu bằng $\Delta e$, tức là đo bằng ETH. Uniswap v2 dùng $S_0=\sqrt{x_0 y_0}$, là trung bình nhân của hai dự trữ. Giá trị này không phụ thuộc vào tài sản nào được chọn làm đơn vị và ít bị ảnh hưởng bởi tỷ lệ ban đầu. DEX v2 của nhóm làm theo Uniswap v2 (mục~\ref{sec:v2}).
+
+\subsection{Chênh lệch giá và tổn thất tạm thời}\label{sec:il}
+AMM không biết giá thị trường. Khi giá ETH ngoài thị trường thay đổi, \emph{arbitrageur} mua phần tài sản đang rẻ trong hồ cho tới khi giá hồ bằng giá thị trường; đó là cách AMM ``khám phá giá''. Người trả cho lợi nhuận của arbitrageur chính là LP.
+
+Giả sử LP góp $x_0$ ETH và $y_0=P_0x_0$ BAL, rồi giá ETH đổi theo hệ số $r$: $P_1=rP_0$. Sau arbitrage (bỏ qua phí), hồ có $x_1=\sqrt{k/P_1}$, $y_1=\sqrt{kP_1}$. Tính theo BAL:
+\[
+V_{\text{hồ}} = x_1P_1 + y_1 = 2\sqrt{kP_1} = 2x_0P_0\sqrt{r},\qquad
+V_{\text{giữ}} = x_0P_1 + y_0 = x_0P_0(1+r),
+\]
+\begin{equation}
+\text{IL}(r) = \frac{V_{\text{hồ}}}{V_{\text{giữ}}}-1 = \frac{2\sqrt r}{1+r}-1 \;\le\; 0.
+\label{eq:il}
+\end{equation}
+IL (impermanent loss) luôn không dương và đối xứng theo $r \leftrightarrow 1/r$. Gọi là ``tạm thời'' vì nếu giá quay về $P_0$ thì khoản lỗ biến mất. Còn nếu LP rút ra khi giá đã lệch, khoản lỗ trở thành thật. LP chỉ có lời khi phí thu được vượt IL. Nghiên cứu gần đây gọi chi phí này là LVR (loss-versus-rebalancing) và chỉ ra nó tăng theo phương sai của giá~\cite{lvr}.
+
+Demo \code{demo:il} kiểm chứng công thức trên chuỗi. Deployer là LP duy nhất của hồ 10 ETH / 400 BAL. Một arbitrageur đưa giá hồ về giá mới, rồi LP rút toàn bộ thanh khoản (Bảng~\ref{tab:il}, Hình~\ref{fig:il}). Số đo khớp công thức tới 0,06 điểm phần trăm. Phần lệch nhỏ là phí 0,3\% mà arbitrageur trả vào hồ, giúp LP bù lại một ít.
+
+\begin{table}[h]
+\centering\small
+\caption{Tổn thất tạm thời đo trên DEX v2 (giá trị tính bằng BAL theo giá mới).}\label{tab:il}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Giá ETH & BAL/ETH & LP rút về (ETH / BAL) & Giá trị LP & Giá trị nếu giữ & IL đo được & IL lý thuyết\\
+\midrule
+$\times 0{,}25$ & 10 & 20,030 / 200,0 & 400,30 & 500,00 & $-19{,}94\%$ & $-20{,}00\%$\\
+$\times 0{,}5$ & 20 & 14,155 / 282,8 & 565,93 & 600,00 & $-5{,}68\%$ & $-5{,}72\%$\\
+$\times 0{,}8$ & 32 & 11,184 / 357,8 & 715,66 & 720,00 & $-0{,}60\%$ & $-0{,}62\%$\\
+$\times 1$ & 40 & 10,000 / 400,0 & 800,00 & 800,00 & $0{,}00\%$ & $0{,}00\%$\\
+$\times 1{,}25$ & 50 & 8,944 / 447,4 & 894,57 & 900,00 & $-0{,}60\%$ & $-0{,}62\%$\\
+$\times 2$ & 80 & 7,071 / 566,2 & 1131,87 & 1200,00 & $-5{,}68\%$ & $-5{,}72\%$\\
+$\times 4$ & 160 & 5,000 / 801,2 & 1601,20 & 2000,00 & $-19{,}94\%$ & $-20{,}00\%$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=10cm,height=5cm,xmode=log,log basis x=2,xmin=0.2,xmax=5,ymin=-26,ymax=2,
+  xlabel={Hệ số giá $r$ (thang log)},ylabel={IL (\%)},axis lines=left,grid=major,grid style={gray!20},
+  xtick={0.25,0.5,1,2,4},xticklabels={{0,25},{0,5},1,2,4},
+  tick label style={font=\scriptsize},label style={font=\small},
+  legend columns=2,legend style={font=\scriptsize,draw=none,at={(0.5,-0.45)},anchor=north,/tikz/every even column/.append style={column sep=8pt}}]
+\addplot[domain=0.2:5,samples=200,thick,blue!60!black]{100*(2*sqrt(x)/(1+x)-1)};
+\addlegendentry{lý thuyết $2\sqrt r/(1+r)-1$}
+\addplot[only marks,mark=o,mark size=2.4pt,red!70!black] coordinates
+  {(0.25,-19.94) (0.5,-5.68) (0.8,-0.60) (1,0) (1.25,-0.60) (2,-5.68) (4,-19.94)};
+\addlegendentry{đo trên chuỗi}
+\end{axis}
+\end{tikzpicture}
+\caption{Tổn thất tạm thời theo mức biến động giá.}\label{fig:il}
+\end{figure}
+
+% =====================================================================
+\section{Các biến thể AMM trong thực tế}\label{sec:variants}
+Công thức $xy=k$ đơn giản và luôn có thanh khoản ở mọi mức giá, nhưng dàn vốn ra cả khoảng $(0,\infty)$. Phần lớn số vốn đó nằm ở những mức giá gần như không bao giờ xảy ra. Các thế hệ AMM sau chủ yếu tìm cách dùng vốn hiệu quả hơn:
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l l Y@{}}
+\toprule
+\textbf{Giao thức} & \textbf{Hàm bất biến} & \textbf{Ý tưởng chính và đánh đổi}\\
+\midrule
+Uniswap v1 (2018) & $xy=k$, cặp ETH--token & Giống DEX của challenge. Token$\to$token phải đi qua ETH.\\
+Uniswap v2 (2020)~\cite{univ2} & $xy=k$, cặp token--token & LP token ERC-20, \code{MINIMUM\_LIQUIDITY}, oracle giá tích lũy (TWAP), flash swap, dự trữ nội bộ, khóa reentrancy. DEX v2 của nhóm học theo thiết kế này.\\
+Uniswap v3 (2021)~\cite{univ3} & $xy=k$ trên từng khoảng giá & \emph{Thanh khoản tập trung}: LP chọn khoảng $[p_a,p_b]$, hiệu quả vốn tăng hàng trăm lần nhưng IL cũng lớn hơn tương ứng. LP là NFT, nhiều mức phí, TWAP theo trung bình nhân.\\
+Uniswap v4 (2024)~\cite{univ4} & như v3 & \emph{Hooks}: contract tự viết chạy trước/sau swap (phí động, lệnh giới hạn, oracle). Một contract ``singleton'' giữ mọi hồ, kế toán bằng flash accounting.\\
+Curve StableSwap~\cite{curve} & lai giữa $\sum x_i = D$ và $\prod x_i = k$ & Cho cặp gần ngang giá (USDC/USDT): gần như tổng không đổi quanh 1:1 nên trượt giá rất thấp, nhưng trở về $xy=k$ khi lệch xa để không cạn hồ.\\
+Balancer~\cite{balancer} & $\prod_i x_i^{w_i} = k$ & Hồ tới 8 tài sản với trọng số tùy ý (ví dụ 80/20). Hồ vận hành như một quỹ chỉ số tự cân bằng.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Mọi biến thể trên vẫn dùng cùng nguyên lý: một hàm bất biến, đường cong lồi, LP góp vốn và hưởng phí, arbitrageur đưa giá về thị trường. Vì vậy những gì nhóm phân tích trên DEX của challenge (trượt giá, IL, MEV, oracle) đúng cho cả hệ sinh thái.
+
+% =====================================================================
+\section{Cài đặt Challenge 4 (DEX v1)}\label{sec:v1}
+
+\subsection{Thiết kế}
+Hệ gồm hai contract. \code{Balloons} là token ERC-20 do challenge cung cấp, mint 1000 BAL cho deployer. \code{DEX} giữ ETH và BAL, với hai biến trạng thái \code{totalLiquidity} và \code{liquidity[address]}. Dự trữ được đọc trực tiếp từ \code{address(this).balance} và \code{token.balanceOf(this)}.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l Y@{}}
+\toprule
+\textbf{Hàm} & \textbf{Hành vi}\\
+\midrule
+\code{init(tokens)} payable & Chỉ gọi được khi \code{totalLiquidity==0}. Cổ phần ban đầu bằng số ETH; kéo \code{tokens} BAL bằng \code{transferFrom}.\\
+\code{price(x, X, Y)} & Công thức~\eqref{eq:swap} với phí 0,3\%.\\
+\code{ethToToken()} payable & Dự trữ ETH lấy bằng \code{balance - msg.value} để không tính phần ETH vừa nhận. Chuyển BAL cho người gọi, phát \code{EthToTokenSwap}.\\
+\code{tokenToEth(n)} & Kiểm tra số dư và allowance, kéo $n$ BAL, gửi ETH bằng \code{call}, phát \code{TokenToEthSwap}.\\
+\code{deposit()} payable & Kéo BAL theo tỷ lệ hồ, làm tròn lên \code{+1}. Mint cổ phần $\Delta e\cdot S/e$.\\
+\code{withdraw(s)} & Đốt $s$ cổ phần, trả $s/S$ phần ETH (gửi trước) và BAL (gửi sau).\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Kết quả}
+\begin{itemize}
+\item \textbf{Test:} 12/12 test chấm điểm của challenge pass. Đây cũng là bộ test autograder của SpeedRunEthereum dùng.
+\item \textbf{Sepolia (đã verify trên Etherscan):} \code{Balloons} \addr{0x560451aaa1557ce2fc8513630d4566e9586a8ab8}, \code{DEX} \addr{0x858dbf2dffd5580197a56b444eab4c75339a2d72}. Hồ được khởi tạo với 0,05 ETH + 5 BAL.
+\item \textbf{Frontend:} \url{https://lab3-dex.vercel.app}. Bài nộp được SpeedRunEthereum chấm \textbf{ACCEPTED}.
+\end{itemize}
+
+Bản cài đặt này đúng theo đặc tả challenge. Tuy nhiên, khi phân tích kỹ, nhóm thấy nó chỉ an toàn trong môi trường demo. Mục tiếp theo liệt kê các vấn đề, mỗi vấn đề kèm một phép đo.
+
+% =====================================================================
+\section{Phân tích rủi ro của DEX v1}\label{sec:risks}
+
+\subsection{Không chống trượt giá: tấn công sandwich (MEV)}
+Giao dịch nằm công khai trong mempool trước khi được đưa vào khối, và người xây khối được tự chọn thứ tự giao dịch. Lợi nhuận thu được nhờ quyền sắp xếp này gọi là \textbf{MEV} (Maximal Extractable Value)~\cite{flashboys}. Dạng phổ biến nhất trên AMM là \emph{sandwich}~\cite{sandwich}. Khi thấy nạn nhân sắp mua BAL, kẻ tấn công:
+\begin{enumerate}
+\item chèn lệnh \textbf{mua trước} (front-run) với phí ưu tiên cao hơn, đẩy giá BAL lên;
+\item để lệnh của nạn nhân khớp ở giá xấu hơn, làm giá BAL tăng thêm;
+\item \textbf{bán ngay sau} (back-run) số BAL vừa mua, ở giá cao hơn lúc mua.
+\end{enumerate}
+\code{ethToToken()} của v1 không có tham số số lượng tối thiểu. Nạn nhân đành nhận bất kỳ số BAL nào hồ trả, kể cả rất ít.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=4mm and 7mm, every node/.style={font=\small},
+  box/.style={draw,rounded corners=2pt,minimum height=8mm,align=center,text width=3.4cm},
+  arr/.style={-{Stealth},thick}]
+\node[box,fill=gray!10] (mp) {Mempool công khai\\\scriptsize nạn nhân: mua 1 ETH BAL};
+\node[box,fill=red!10,right=of mp] (f) {\textbf{1. Front-run}\\\scriptsize kẻ tấn công mua BAL\\tip 3 gwei};
+\node[box,fill=yellow!15,right=of f] (v) {\textbf{2. Nạn nhân}\\\scriptsize mua BAL giá cao\\tip 2 gwei};
+\node[box,fill=red!10,below=of v] (b) {\textbf{3. Back-run}\\\scriptsize kẻ tấn công bán BAL\\tip 1 gwei};
+\node[box,fill=green!10,below=6mm of b] (p) {Lãi = chênh lệch giá $-$ 2$\times$phí $-$ gas};
+\draw[arr] (mp) -- (f); \draw[arr] (f) -- (v); \draw[arr] (v) -- (b); \draw[arr] (b) -- (p);
+\node[draw,dashed,gray,fit=(f)(v)(b),inner sep=3pt,label={[gray,font=\scriptsize]below left:cùng một khối}] {};
+\end{tikzpicture}
+\caption{Tấn công sandwich: ba giao dịch được xếp liền nhau trong một khối theo phí ưu tiên.}\label{fig:sandwich}
+\end{figure}
+
+\textbf{Demo \code{demo:sandwich}.} Script tắt automine, gửi ba giao dịch với phí ưu tiên 3/2/1 gwei, rồi đào \emph{một} khối. Node tự xếp thứ tự front $\to$ victim $\to$ back theo phí, đúng như một searcher trả giá cho vị trí trên mainnet. Nạn nhân đổi 1 ETH trên hồ 10 ETH / 400 BAL; khi không bị tấn công, họ nhận 36,2644 BAL.
+
+\begin{table}[h]
+\centering\small
+\caption{Sandwich trên DEX v1 (lợi nhuận chưa trừ gas).}\label{tab:sandwich1}
+\begin{tabular}{@{}rlrrr@{}}
+\toprule
+Front-run (ETH) & Thứ tự trong khối & Nạn nhân (BAL) & Thiệt hại & Lãi tấn công (ETH)\\
+\midrule
+0 & victim & 36,2644 & 0,00\% & 0\\
+1 & front $\to$ victim $\to$ back & 30,2279 & 16,65\% & 0,1737\\
+3 & front $\to$ victim $\to$ back & 21,9320 & 39,52\% & 0,4026\\
+5 & front $\to$ victim $\to$ back & 16,6364 & 54,12\% & 0,5428\\
+8 & front $\to$ victim $\to$ back & 11,6782 & 67,80\% & 0,6697\\
+\bottomrule
+\end{tabular}
+\end{table}
+Front-run càng lớn, kẻ tấn công càng lãi. Với 8 ETH, nạn nhân mất 68\% số BAL lẽ ra được nhận, và trên v1 không có giới hạn nào ngăn việc này. Ngoài ra, v1 không có \textbf{deadline}: một giao dịch phí thấp có thể nằm trong mempool hàng giờ rồi mới khớp ở mức giá đã khác hẳn.
+
+\subsection{Dùng giá giao ngay làm oracle}
+Một protocol cho vay muốn biết giá BAL có thể đọc tỷ lệ dự trữ của DEX. Nhưng giá giao ngay đổi được \emph{trong một giao dịch}: kẻ tấn công vay nhanh (flash loan) một lượng lớn, đổi vào hồ để làm méo giá, vay thế chấp bằng tài sản đang bị định giá sai, rồi hoàn lại khoản vay --- tất cả trong một giao dịch~\cite{flashloan}. Nhiều vụ tấn công thật đi theo kịch bản này: bZx (02/2020), Harvest Finance (10/2020, khoảng 24 triệu USD), Inverse Finance (04/2022, khoảng 15 triệu USD, dùng TWAP với cửa sổ quá ngắn) và Mango Markets (10/2022, khoảng 114 triệu USD). Trên hồ 10 ETH / 400 BAL của nhóm, đổi 20 ETH làm giá giao ngay giảm 88,9\% (Bảng~\ref{tab:twap}). DEX v1 không có cách nào cung cấp một giá khó thao túng hơn.
+
+\subsection{Reentrancy chéo hàm trong \code{withdraw()}}
+Đây là lỗ hổng nhóm tự phát hiện khi đọc lại code Part 1, và nó lọt qua cả 12 test của autograder. \code{withdraw()} đã cập nhật \code{liquidity} trước khi chuyển tiền (đúng mẫu checks--effects--interactions cho chính hàm đó). Nhưng hàm gửi ETH bằng \code{call} \emph{trước} khi chuyển BAL:
+\begin{lstlisting}
+(bool sent, ) = payable(msg.sender).call{ value: ethWithdrawn }(""); // (1) callback
+...
+if (!token.transfer(msg.sender, tokensWithdrawn)) revert ...;         // (2) BAL later
+\end{lstlisting}
+Trong callback ở (1), số dư ETH của hồ đã giảm nhưng số dư BAL vẫn chứa phần BAL sắp trả cho LP. Mọi hàm đọc dự trữ bằng \code{balance}/\code{balanceOf} lúc đó đều thấy một giá BAL rẻ sai lệch. Contract \code{V1WithdrawReentrancy} khai thác điểm này: nó góp 10 ETH + 400 BAL vào hồ 10 ETH / 400 BAL (sở hữu 50\%), gọi \code{withdraw}, và trong \code{receive()} gọi lại \code{ethToToken()}. Lúc đó hồ trông như có 10 ETH / 800 BAL thay vì 10 ETH / 400 BAL, nên kẻ tấn công mua được \emph{gấp đôi} số BAL.
+
+\begin{table}[h]
+\centering\small
+\caption{Reentrancy chéo hàm trên DEX v1 (\code{demo:reentrancy}); LP còn lại góp 10 ETH + 400 BAL (= 800 BAL).}\label{tab:reent}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+ETH đổi & BAL (trung thực) & BAL (re-enter) & BAL dư & $\approx$ ETH (giá 40) & LP kia mất\\
+\midrule
+1 & 437,26 & 473,53 & +36,26 & 0,907 & 4,5\%\\
+2 & 467,50 & 534,00 & +66,50 & 1,662 & 8,3\%\\
+5 & 534,07 & 667,13 & +133,07 & 3,327 & 16,6\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+Cả hai kịch bản để lại trong hồ cùng một lượng ETH, nên số BAL dư chính là phần lấy từ LP còn lại. Đây là cùng họ lỗi với vụ dForce (02/2023, \emph{read-only reentrancy}) và vụ Curve/Vyper (07/2023, khóa reentrancy hỏng do lỗi trình biên dịch, khoảng 70 triệu USD).
+
+\subsection{Các điểm yếu khác}
+\begin{itemize}
+\item \textbf{Dự trữ đọc từ số dư:} ai cũng có thể ``tặng'' token cho contract hoặc ép gửi ETH (\code{selfdestruct}) để đổi giá và giá trị cổ phần mà không cần qua hàm nào. Với token có phí chuyển hoặc token rebase, số dư sẽ lệch khỏi sổ sách. Test \emph{``donating tokens''} cho thấy giá v1 bị đổi theo cách này.
+\item \textbf{Tấn công người gửi đầu tiên (share inflation):} cổ phần là số nguyên. Kẻ góp đầu tiên với lượng rất nhỏ rồi tặng thêm tài sản có thể đẩy giá một cổ phần lên rất cao, khiến người góp sau bị làm tròn xuống 0 cổ phần và mất tiền. Ngoài ra \code{init} không giới hạn người gọi: trên mạng thật, nếu deploy và \code{init} nằm ở hai giao dịch riêng, kẻ khác có thể chen vào \code{init} trước với tỷ lệ giá tùy ý.
+\item \textbf{Cổ phần LP không chuyển nhượng được:} \code{liquidity} chỉ là một \code{mapping} nội bộ, nên không thể dùng cổ phần làm tài sản thế chấp, đem stake hay chuyển cho người khác.
+\item \textbf{Góp/rút thanh khoản không có cận:} \code{deposit()} kéo bao nhiêu BAL tùy tỷ lệ \emph{lúc khối được đào}, và \code{withdraw()} cũng vậy. LP cũng có thể bị sandwich.
+\end{itemize}
+
+% =====================================================================
+\section{Demo mở rộng: DEX v2}\label{sec:v2}
+
+\subsection{Thiết kế}
+DEX v2 (\code{contracts/DEXv2.sol}) giữ nguyên đường cong và hàm \code{price()} của v1 (test chứng minh hai hàm cho cùng kết quả) và bổ sung sáu cơ chế. Mỗi cơ chế xử lý một vấn đề ở mục~\ref{sec:risks}:
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}p{3.6cm} Y Y@{}}
+\toprule
+\textbf{Vấn đề ở v1} & \textbf{Cơ chế trong v2} & \textbf{Kiểm chứng}\\
+\midrule
+Sandwich, trượt giá & \code{minTokensOut}/\code{minEthOut}, \code{maxTokens}/\code{minLiquidity}, \code{minEth}/\code{minTokens}; revert \code{SlippageExceeded} & Test và \code{demo:sandwich} (Bảng~\ref{tab:sandwich2})\\
+Giao dịch treo lâu & \code{deadline} + modifier \code{ensure}; revert \code{Expired} & Test \emph{``revert with Expired''}\\
+Oracle giá giao ngay & Giá tích lũy theo thời gian kiểu Uniswap v2 và contract \code{TwapOracle} & Test và \code{demo:twap} (Bảng~\ref{tab:twap})\\
+Reentrancy & \code{ReentrancyGuard} (OpenZeppelin~\cite{oz}) trên mọi hàm đổi trạng thái; cập nhật dự trữ \emph{trước} mọi lệnh chuyển & Test với \code{ReentrancyAttacker}\\
+Đọc dự trữ từ số dư & Biến \code{reserveEth}/\code{reserveToken} nội bộ & Test \emph{``donating tokens''}\\
+Share inflation, LP khóa cứng & LP là token ERC-20 \code{BAL-LP}; mint đầu tiên $\sqrt{xy}$, khóa vĩnh viễn \code{MINIMUM\_LIQUIDITY}=1000 tại \addr{0x...dEaD} & Test init và chuyển nhượng LP\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Trích đoạn chính của hàm đổi ETH $\to$ BAL. Thứ tự là: kiểm tra (deadline, slippage) $\to$ cập nhật trạng thái $\to$ chuyển tiền.
+\begin{lstlisting}
+function ethToToken(uint256 minTokensOut, uint256 deadline)
+    external payable nonReentrant ensure(deadline) initialized
+    returns (uint256 tokenOutput)
+{
+    if (msg.value == 0) revert InvalidEthAmount();
+    tokenOutput = price(msg.value, reserveEth, reserveToken);
+    if (tokenOutput < minTokensOut) revert SlippageExceeded(tokenOutput, minTokensOut);
+    _update(reserveEth + msg.value, reserveToken - tokenOutput); // effects + TWAP
+    token.safeTransfer(msg.sender, tokenOutput);                  // interaction last
+    emit EthToTokenSwap(msg.sender, tokenOutput, msg.value);
+}
+\end{lstlisting}
+
+\subsection{Oracle TWAP}
+Hàm \code{\_update} được gọi ở đầu mọi thao tác đổi dự trữ. Nó cộng dồn giá \emph{đang có hiệu lực} nhân với số giây giá đó tồn tại:
+\[
+A(t) = \sum_i P_i\,\Delta t_i,\qquad \text{TWAP}_{[t_1,t_2]} = \frac{A(t_2)-A(t_1)}{t_2-t_1}.
+\]
+Điểm mấu chốt là chỉ giá ở \emph{đầu} khối được cộng dồn. Giá bị đẩy trong một giao dịch chỉ đi vào TWAP nếu nó tồn tại sang các khối sau. \code{TwapOracle} (dựa trên \code{ExampleOracleSimple} của Uniswap v2) lưu $A$ tại đầu cửa sổ. Angeris và Chitra~\cite{oracle} phân tích rằng giá của AMM hàm không đổi là một oracle tốt khi chi phí thao túng (tăng theo độ sâu thanh khoản) vượt lợi ích thu được. Hàm \code{update()} chỉ chạy được sau đủ \code{period} giây và lưu giá trung bình của cửa sổ vừa đóng; \code{consultEthToToken()}/\code{consultTokenToEth()} trả về giá trị theo giá trung bình đó. Nếu giữ giá lệch thêm $\delta$ so với giá thật trong $\delta t$ giây của một cửa sổ dài $T$, TWAP chỉ lệch $\delta\cdot\delta t/T$.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=6mm and 14mm, every node/.style={font=\small},
+  box/.style={draw,rounded corners=2pt,minimum height=9mm,align=center},
+  arr/.style={-{Stealth},thick}]
+\node[box,fill=blue!8,text width=4.4cm] (dex) {\textbf{DEXv2}\\\scriptsize LP token ERC-20 ``BAL-LP''\\reserveEth, reserveToken\\priceCumulativeLast, ReentrancyGuard};
+\node[box,fill=gray!10,left=of dex,text width=2.3cm] (user) {Trader / LP\\\scriptsize minOut, deadline};
+\node[box,fill=orange!12,right=of dex,text width=2.8cm] (or) {\textbf{TwapOracle}\\\scriptsize update() mỗi period\\consult()};
+\node[box,fill=green!10,below=of or,text width=2.8cm] (lend) {Protocol khác\\\scriptsize (cho vay, phái sinh)};
+\node[box,fill=yellow!15,below=of dex,text width=4.4cm] (bal) {\textbf{Balloons} (ERC-20)};
+\draw[arr] (user) -- node[above,font=\scriptsize]{swap} (dex);
+\draw[arr] (or) -- node[above,font=\scriptsize]{đọc $A(t)$} (dex);
+\draw[arr] (lend) -- node[right,font=\scriptsize]{giá TWAP} (or);
+\draw[arr] (dex) -- node[right,font=\scriptsize]{safeTransfer} (bal);
+\end{tikzpicture}
+\caption{Kiến trúc DEX v2 và oracle TWAP.}\label{fig:arch}
+\end{figure}
+
+\subsection{Kết quả kiểm thử}
+Bộ test \code{test/DEXv2.ts} gồm 21 test, chia 6 nhóm. Tất cả pass, cùng với 12 test gốc của v1 (tổng 33/33):
+\begin{itemize}
+\item \textbf{Init và LP ERC-20 (5):} mint $\sqrt{xy}$ và khóa \code{MINIMUM\_LIQUIDITY}; chỉ init một lần; từ chối hồ quá nhỏ; không cho swap khi hồ chưa init; người nhận LP token rút được tài sản.
+\item \textbf{Swap (6):} \code{price()} giống v1; trả đúng số đã báo giá; \code{SlippageExceeded} khi chỉ yêu cầu hơn báo giá 1 wei; \code{Expired} khi quá hạn; \code{tokenToEth} tôn trọng \code{minEthOut}; $k$ không giảm qua 6 giao dịch xen kẽ.
+\item \textbf{Thanh khoản (3):} góp đúng tỷ lệ; \code{ExcessiveTokenDeposit} khi tỷ lệ vượt \code{maxTokens}; rút với cận \code{minEth}/\code{minTokens}, kiểm tra quyền sở hữu và số lượng bằng 0.
+\item \textbf{Tấn công v1 và v2 (3):} sandwich (v1 nhận ít hơn \code{minOut}, v2 revert); tặng token làm đổi giá v1 nhưng không đổi giá v2; reentrancy vào v2 bị chặn với lỗi \code{ReentrancyGuardReentrantCall}.
+\item \textbf{Reentrancy của v1 (1):} re-enter \code{ethToToken} từ callback của \code{withdraw} thu thêm đúng \code{price(1, 10, 400)} BAL.
+\item \textbf{TWAP (3):} \code{update()} bị chặn trước khi hết chu kỳ; TWAP bằng trung bình có trọng số của hai mức giá; thao túng trong 1 khối làm giá giao ngay giảm hơn 80\% nhưng TWAP lệch dưới 0,5\%.
+\end{itemize}
+
+\subsection{Kết quả demo: sandwich trên DEX v2}
+Nạn nhân đặt \code{minTokensOut} bằng báo giá công bằng nhân $(1-\tau)$, với $\tau$ là mức trượt giá chấp nhận được. Nhóm chạy hai kiểu kẻ tấn công. Kẻ ``ngây thơ'' dùng lại chiến lược 3 ETH đã thành công trên v1. Kẻ ``tối ưu'' tìm bằng chia đôi lượng front-run lớn nhất mà lệnh của nạn nhân vẫn chưa revert.
+
+\begin{table}[h]
+\centering\small
+\caption{Sandwich trên DEX v2 với các mức trượt giá chấp nhận $\tau$ (lợi nhuận chưa trừ gas, đơn vị ETH).}\label{tab:sandwich2}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Front-run 3 ETH} & \multicolumn{3}{c}{Front-run tối ưu}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}
+$\tau$ & Nạn nhân & Lãi & Lượng (ETH) & Nạn nhân (BAL) & Lãi\\
+\midrule
+0,5\% & REVERT & $-0{,}0138$ & 0,026 & 36,0832 & 0,0053\\
+1\% & REVERT & $-0{,}0138$ & 0,053 & 35,9019 & 0,0106\\
+3\% & REVERT & $-0{,}0138$ & 0,161 & 35,1767 & 0,0318\\
+5\% & REVERT & $-0{,}0138$ & 0,272 & 34,4518 & 0,0528\\
+10\% & REVERT & $-0{,}0138$ & 0,568 & 32,6380 & 0,1051\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Có hai nhận xét. Thứ nhất, với chiến lược cũ, giao dịch của nạn nhân revert, nạn nhân chỉ mất gas, còn kẻ tấn công \emph{lỗ} 0,0138 ETH vì phải trả phí 0,3\% hai chiều. Thứ hai, \code{minOut} \emph{không xóa bỏ} MEV mà chỉ \emph{giới hạn} nó. Kẻ tấn công tối ưu vẫn lấy được gần đúng $\tau$ giá trị giao dịch (0,0053 ETH ở $\tau=0{,}5\%$ so với 0,67 ETH trên v1, giảm khoảng 125 lần). Vì vậy ví và giao diện nên đặt $\tau$ nhỏ nhất có thể (Uniswap mặc định khoảng 0,5\%). Muốn chống MEV triệt để hơn phải thay đổi \emph{cách giao dịch đến khối}: mempool riêng (Flashbots Protect), đấu giá theo lô (CoW Swap), hoặc lệnh có chữ ký được bên thứ ba khớp (UniswapX).
+
+\subsection{Kết quả demo: thao túng giá với TWAP}
+Kẻ tấn công đổi $X$ ETH vào hồ ở cuối một cửa sổ TWAP 30 phút và giữ giá lệch trong một khoảng thời gian, sau đó arbitrageur đưa giá về 40 BAL/ETH. Chi phí là số ETH bỏ ra trừ giá trị thị trường của BAL nhận về; arbitrageur hưởng phần chênh lệch này.
+
+\begin{table}[h]
+\centering\small
+\caption{Giá giao ngay và TWAP 30 phút khi bị thao túng (giá thị trường 40 BAL/ETH).}\label{tab:twap}
+\begin{tabular}{@{}rlrrrrr@{}}
+\toprule
+ETH & Giữ giá & Spot & Lệch spot & TWAP & Lệch TWAP & Chi phí mỗi lần đẩy (ETH)\\
+\midrule
+5 & 1 s (cùng khối) & 17,80 & $-55{,}5\%$ & 39,988 & $-0{,}03\%$ & 1,67\\
+5 & 12 s (1 khối) & 17,80 & $-55{,}5\%$ & 39,852 & $-0{,}37\%$ & 1,67\\
+5 & 300 s & 17,80 & $-55{,}5\%$ & 36,299 & $-9{,}25\%$ & 1,67\\
+5 & 900 s & 17,80 & $-55{,}5\%$ & 28,898 & $-27{,}76\%$ & 1,67\\
+20 & 1 s (cùng khối) & 4,45 & $-88{,}9\%$ & 39,980 & $-0{,}05\%$ & 13,34\\
+20 & 12 s (1 khối) & 4,45 & $-88{,}9\%$ & 39,763 & $-0{,}59\%$ & 13,34\\
+20 & 300 s & 4,45 & $-88{,}9\%$ & 34,076 & $-14{,}81\%$ & 13,34\\
+\bottomrule
+\end{tabular}
+\end{table}
+Số đo khớp công thức $\delta\cdot\delta t/T$. Ví dụ với 5 ETH giữ 900 s: $-22{,}2\times 900/1800 = -11{,}1$, và $40-11{,}1=28{,}9$. Một cuộc tấn công bằng flash loan chỉ sống trong một giao dịch nên gần như không làm lệch TWAP. Muốn làm TWAP lệch 9\%, kẻ tấn công phải giữ giá lệch 5 phút, tức khoảng 25 khối. Trong thời gian đó arbitrageur sẽ kéo giá về ở mỗi khối, nên kẻ tấn công phải đẩy giá lại và chịu chi phí cỡ 1,67 ETH ở \emph{mỗi} khối, chứ không chỉ một lần như trong mô phỏng (mô phỏng chỉ cho arbitrageur vào cuộc một lần, nên cột chi phí không đổi theo thời gian giữ giá).
+
+\textbf{Giới hạn.} TWAP đánh đổi độ chính xác lấy độ an toàn: giá trễ khoảng nửa cửa sổ so với thị trường. Từ khi Ethereum chuyển sang PoS, validator biết trước khi nào mình được đề xuất khối, nên một validator lớn có thể kiểm soát vài khối liên tiếp và thao túng nhiều khối mà không bị arbitrage chen vào. Hồ có thanh khoản mỏng (như hồ demo) vẫn rẻ để thao túng. Ví dụ Inverse Finance bị khai thác chính vì dùng TWAP trên một hồ mỏng với cửa sổ ngắn. Trong thực tế, nên kết hợp TWAP từ hồ có thanh khoản sâu với oracle ngoài chuỗi như Chainlink, và đặt ngưỡng cảnh báo khi hai nguồn lệch nhau.
+
+\subsection{Chi phí gas}
+Các cơ chế an toàn trên không miễn phí. Đo ở trạng thái ổn định (slot lưu trữ đã có giá trị khác 0):
+
+\begin{table}[h]
+\centering\small
+\caption{Gas tiêu thụ của v1 và v2 (\code{demo:gas}).}\label{tab:gas}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Thao tác & DEX v1 & DEX v2 & Tăng thêm\\
+\midrule
+ETH $\to$ BAL & 40\,270 & 72\,525 & +80,1\%\\
+BAL $\to$ ETH & 52\,017 & 82\,211 & +58,0\%\\
+Góp thanh khoản & 55\,453 & 85\,914 & +54,9\%\\
+Rút thanh khoản & 58\,196 & 90\,511 & +55,5\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Khoảng 30 nghìn gas tăng thêm đến từ nhiều lần \code{SSTORE}: hai biến dự trữ, hai biến giá tích lũy, \code{blockTimestampLast}, cùng cờ của \code{ReentrancyGuard} (ghi hai lần), và sự kiện \code{Sync}. Uniswap v2 giảm chi phí này bằng cách gói hai dự trữ (\code{uint112}) và timestamp (\code{uint32}) vào \emph{một} slot 256 bit, và dùng số fixed-point UQ112x112 cho giá tích lũy. Đây là hướng tối ưu tiếp theo của nhóm. So với thiệt hại ở Bảng~\ref{tab:sandwich1}, khoảng 30 nghìn gas (chưa tới 0,1 USD nếu giá gas 1 gwei và ETH khoảng 3000 USD) là cái giá đáng trả.
+
+% =====================================================================
+\section{Đánh giá và bài học}
+
+\subsection{Kết quả đạt được}
+\begin{itemize}
+\item Trình bày và kiểm chứng bằng số liệu trên chuỗi các công thức cốt lõi: hoán đổi có phí, price impact, $k$ tăng nhờ phí, tổn thất tạm thời (lệch dưới 0,06 điểm phần trăm so với lý thuyết), TWAP.
+\item Định lượng bốn rủi ro của DEX v1: sandwich (nạn nhân mất tới 68\%), thao túng giá giao ngay (giá lệch 89\% trong một giao dịch), reentrancy chéo hàm (LP còn lại mất tới 16,6\%), và đọc dự trữ từ số dư.
+\item Xây DEX v2 xử lý cả bốn rủi ro. Lợi nhuận sandwich giảm khoảng 125 lần ở $\tau=0{,}5\%$; TWAP gần như miễn nhiễm với thao túng trong một khối; reentrancy bị chặn. Chi phí là khoảng 30 nghìn gas mỗi thao tác.
+\end{itemize}
+
+\subsection{Hạn chế}
+\begin{itemize}
+\item DEX v2 mới chạy trên mạng Hardhat cục bộ, chưa có giao diện người dùng và chưa được audit. Code chỉ phục vụ học tập.
+\item \code{minOut} chỉ giới hạn MEV chứ không loại bỏ; TWAP vẫn có thể bị thao túng qua nhiều khối, đặc biệt dưới PoS hoặc trên hồ thanh khoản mỏng.
+\item Chưa tối ưu gas (gói slot), chưa hỗ trợ token có phí chuyển, chưa có hàm \code{skim}/\code{sync} như Uniswap v2 để xử lý số dư dư thừa.
+\end{itemize}
+
+\subsection{Bài học}
+\begin{enumerate}
+\item \textbf{Pass test chưa có nghĩa là an toàn.} Bản v1 pass toàn bộ 12 test của autograder nhưng vẫn có lỗi reentrancy làm mất tiền của LP. Test chỉ kiểm tra những gì người viết test nghĩ tới.
+\item \textbf{Mọi lệnh gọi ra ngoài đều là điểm có thể bị re-enter}, kể cả gửi ETH. Phải hoàn tất \emph{toàn bộ} cập nhật trạng thái (kể cả dự trữ) trước lệnh gọi đầu tiên, và dùng khóa reentrancy chung cho mọi hàm.
+\item \textbf{Trên blockchain, thứ tự giao dịch là một tài nguyên có thể mua.} Thiết kế giao thức phải giả định có người tấn công tối ưu, nên mọi tham số do người dùng chịu rủi ro (giá, thời hạn) phải do người dùng tự đặt cận.
+\item \textbf{Giá trên chuỗi chỉ đáng tin khi việc thao túng nó tốn kém.} TWAP biến chi phí thao túng từ ``một giao dịch'' thành ``nhiều khối liên tiếp''.
+\item \textbf{LP là người bán quyền chọn:} họ nhận phí nhưng chịu IL khi giá biến động. Hiểu IL là điều kiện cần trước khi góp vốn vào bất kỳ AMM nào.
+\end{enumerate}
+
+\section{Kết luận}
+Challenge 4 cho thấy một sàn giao dịch hoạt động được chỉ với khoảng 100 dòng Solidity và công thức $x\cdot y=k$. Khi tìm hiểu sâu hơn, nhóm nhận ra phần khó của một DEX không nằm ở công thức định giá mà ở môi trường đối kháng nó chạy trong: mempool công khai, người xây khối tự chọn thứ tự giao dịch, flash loan, và các contract có thể gọi ngược vào nhau. DEX v2 của nhóm cài lại các biện pháp phòng thủ cốt lõi mà Uniswap v2 đã chuẩn hóa, và đo được hiệu quả của từng biện pháp. Các thế hệ AMM sau (Uniswap v3/v4, Curve, Balancer) giữ nguyên nền tảng đó và tập trung tối ưu hiệu quả vốn cùng khả năng mở rộng.
+
+% =====================================================================
+\renewcommand{\refname}{Tài liệu tham khảo}
+\begin{thebibliography}{99}\small
+\setlength{\itemsep}{1pt}
+\bibitem{sre} BuidlGuidl. \emph{SpeedRunEthereum --- Challenge: DEX}. \url{https://speedrunethereum.com/challenge/dex}
+\bibitem{vitalik} V. Buterin. \emph{Improving front running resistance of x*y=k market makers}. ethresear.ch, 2018.
+\bibitem{univ2} H. Adams, N. Zinsmeister, D. Robinson. \emph{Uniswap v2 Core} (whitepaper), 2020.
+\bibitem{univ3} H. Adams và cộng sự. \emph{Uniswap v3 Core} (whitepaper), 2021.
+\bibitem{univ4} Uniswap Labs. \emph{Uniswap v4 Core} (whitepaper), 2023.
+\bibitem{curve} M. Egorov. \emph{StableSwap --- efficient mechanism for Stablecoin liquidity}, 2019.
+\bibitem{balancer} F. Martinelli, N. Mushegian. \emph{Balancer: A non-custodial portfolio manager, liquidity provider, and price sensor}, 2019.
+\bibitem{flashboys} P. Daian và cộng sự. \emph{Flash Boys 2.0: Frontrunning in Decentralized Exchanges, Miner Extractable Value, and Consensus Instability}. IEEE S\&P, 2020.
+\bibitem{sandwich} L. Zhou, K. Qin, C. F. Torres, D. V. Le, A. Gervais. \emph{High-Frequency Trading on Decentralized On-Chain Exchanges}. IEEE S\&P, 2021.
+\bibitem{flashloan} K. Qin, L. Zhou, B. Livshits, A. Gervais. \emph{Attacking the DeFi Ecosystem with Flash Loans for Fun and Profit}. Financial Cryptography, 2021.
+\bibitem{oracle} G. Angeris, T. Chitra. \emph{Improved Price Oracles: Constant Function Market Makers}. ACM AFT, 2020.
+\bibitem{lvr} J. Milionis, C. C. Moallemi, T. Roughgarden, A. L. Zhang. \emph{Automated Market Making and Loss-Versus-Rebalancing}, 2022.
+\bibitem{oz} OpenZeppelin. \emph{Contracts v5 --- ReentrancyGuard, SafeERC20, ERC20}. \url{https://docs.openzeppelin.com/contracts/5.x/}
+\end{thebibliography}
+
+\end{document}

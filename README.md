@@ -42,6 +42,14 @@ All contracts are verified on Etherscan.
   bucketed reports, rewards, inactivity penalty, slashing of >10% outliers, exit after waiting period),
   optimistic oracle (assert → propose → dispute → decider settlement, rewards / refunds, state machine).
 
+## Part 2 (group) — Challenge 4 deep dive
+
+[`part2-dex/`](part2-dex/) extends the Part 1 DEX into **DEXv2** (slippage + deadline protection, ERC-20 LP token
+with `MINIMUM_LIQUIDITY`, internal reserves, TWAP oracle, `ReentrancyGuard`) and measures each attack on v1 vs v2
+(sandwich, oracle manipulation, a cross-function reentrancy found in v1 `withdraw()`, impermanent loss, gas).
+33 tests pass; see [`part2-dex/README.md`](part2-dex/README.md). The group report source is in
+[`report-part2/main.tex`](report-part2/main.tex).
+
 ## Run a challenge locally
 
 ```bash

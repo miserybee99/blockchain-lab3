@@ -1,0 +1,7 @@
+
+|        operation | v1 gas | v2 gas | overhead |
+|------------------|--------|--------|----------|
+|   ETH → BAL swap |  40270 |  72525 |   +80.1% |
+|   BAL → ETH swap |  52017 |  82211 |   +58.0% |
+|    add liquidity |  55453 |  85914 |   +54.9% |
+| remove liquidity |  58196 |  90511 |   +55.5% |
