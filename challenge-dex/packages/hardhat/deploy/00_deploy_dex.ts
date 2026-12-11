@@ -31,7 +31,7 @@ export default deployScript(
 
     // CHECKPOINT 2: Send 10 balloons to the frontend address on deploy.
     // Leave empty to keep everything on the deployer.
-    const frontendAddress = "";
+    const frontendAddress = "0xfc909A6122E4B018F78B1FA43524FB6210d61786";
     if (frontendAddress) {
       await execute(balloons, {
         functionName: "transfer",

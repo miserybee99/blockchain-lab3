@@ -13,7 +13,7 @@ export default deployScript(
 
     // Put the wallet address you use in the frontend here so it can call withdraw().
     // Leave empty to keep the deployer as owner.
-    const FRONTEND_ADDRESS = "";
+    const FRONTEND_ADDRESS = "0xfc909A6122E4B018F78B1FA43524FB6210d61786";
     if (FRONTEND_ADDRESS) {
       try {
         await env.execute(riggedRoll, {

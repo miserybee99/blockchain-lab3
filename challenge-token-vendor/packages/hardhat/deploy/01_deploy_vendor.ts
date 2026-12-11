@@ -22,7 +22,7 @@ export default deployScript(
      * Student TODO:
      * - Put the address you're using in the frontend here (leave "" to default to the deployer)
      */
-    const FRONTEND_ADDRESS = "";
+    const FRONTEND_ADDRESS = "0xfc909A6122E4B018F78B1FA43524FB6210d61786";
 
     /**
      * Mode switch:
