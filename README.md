@@ -15,14 +15,16 @@ Each folder is a standalone [Scaffold-ETH 2](https://scaffoldeth.io) project (Ha
 
 ## Deployments (Sepolia)
 
+All contracts are verified on Etherscan.
+
 | # | Challenge | Live app (Vercel) | Contract (Etherscan) |
 |---|-----------|-------------------|----------------------|
-| 0 | Tokenization | _TBD_ | _TBD_ (`YourCollectible`) |
-| 1 | Crowdfunding | _TBD_ | _TBD_ (`CrowdFund`) |
-| 2 | Token Vendor | _TBD_ | _TBD_ (`Vendor`) |
-| 3 | Dice Game | _TBD_ | _TBD_ (`RiggedRoll`) |
-| 4 | DEX | _TBD_ | _TBD_ (`DEX`) |
-| 5 | Oracles | _TBD_ | _TBD_ |
+| 0 | Tokenization | _TBD_ | [`YourCollectible`](https://sepolia.etherscan.io/address/0x5f88ca4ea6fcf5e7d72e0dccfe3bcac1d9a46aa3) |
+| 1 | Crowdfunding | _TBD_ | [`CrowdFund`](https://sepolia.etherscan.io/address/0xdc3335469cd957be2d33b30a8612eb04dbe50088) |
+| 2 | Token Vendor | _TBD_ | [`Vendor`](https://sepolia.etherscan.io/address/0xe641084aefa7b825419d80ebc2b8243a8fe1a549) |
+| 3 | Dice Game | _TBD_ | [`RiggedRoll`](https://sepolia.etherscan.io/address/0x531d097c2de5ddf9dba1ab3a3b9de60a77e3bc03) |
+| 4 | DEX | _TBD_ | [`DEX`](https://sepolia.etherscan.io/address/0x858dbf2dffd5580197a56b444eab4c75339a2d72) |
+| 5 | Oracles | _TBD_ | [`WhitelistOracle`](https://sepolia.etherscan.io/address/0xee9d215049a11194aa9ab6351fdddbe7346ae942), [`StakingOracle`](https://sepolia.etherscan.io/address/0x959907c40208c21ffac5620d6aaf17b90c4ba6ab), [`OptimisticOracle`](https://sepolia.etherscan.io/address/0x7805f529793c2f2a991fa200c36b775f48542b2c) |
 
 ## What was implemented
 
