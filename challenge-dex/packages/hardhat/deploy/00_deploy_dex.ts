@@ -14,8 +14,12 @@ import { artifacts, deployScript } from "../rocketh/deploy.js";
  * Run `yarn account` to check the deployer balance on every network.
  */
 export default deployScript(
-  async ({ deploy, execute, namedAccounts }) => {
+  async ({ deploy, execute, namedAccounts, name }) => {
     const { deployer } = namedAccounts;
+    // Live testnets: seed a small pool so we don't need 5 test ETH (price: 1 ETH = 100 BAL)
+    const isLocal = name === "default" || name === "localhost";
+    const initEth = isLocal ? parseEther("5") : parseEther("0.05");
+    const initTokens = parseEther("5");
 
     const balloons = await deploy("Balloons", {
       account: deployer,
@@ -40,11 +44,11 @@ export default deployScript(
       });
     }
 
-    // CHECKPOINT 3: init DEX on deploy with 5 ETH + 5 BAL
+    // CHECKPOINT 3: init DEX on deploy (5 ETH + 5 BAL locally, 0.05 ETH + 5 BAL on testnets)
     console.log("Approving DEX (" + dex.address + ") to take Balloons from main account...");
     await execute(balloons, { functionName: "approve", args: [dex.address, parseEther("100")], account: deployer });
     console.log("INIT exchange...");
-    await execute(dex, { functionName: "init", args: [parseEther("5")], value: parseEther("5"), account: deployer });
+    await execute(dex, { functionName: "init", args: [initTokens], value: initEth, account: deployer });
   },
   // Tags are useful if you have multiple deploy files and only want to run one of them.
   // e.g. yarn deploy --tags DEX
